@@ -382,7 +382,9 @@ def agent_stats_query(parts):
         matched = [{"domain": domain_host(row["url"]), "project_id": row["id"]} for row in registry if domain_host(row["url"])]
         unknown = []
     ids = [item["project_id"] for item in matched]
-    metrics = warehouse.domain_stats(ids, start_day, end_day) if ids else {}
+    # API dates are inclusive on both ends; ClickHouse windows are [start, end).
+    query_end = end_day + timedelta(days=1)
+    metrics = warehouse.domain_stats(ids, start_day, query_end) if ids else {}
     names = {row["id"]: row["name"] for row in registry}
     stats = [{
         "domain": item["domain"],

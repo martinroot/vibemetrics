@@ -40,10 +40,10 @@ class TestAgentCountryReport(unittest.TestCase):
     def test_period_is_honoured(self):
         result = app.agent_stats_query(urlsplit(
             "/api/agent/stats?domains=demo.test&from=2026-11-01&to=2026-11-07"))
-        self.assertEqual(result["period"], {"from": "2026-11-01", "to": "2026-11-07"})
         args = self.stats_mock.call_args.args
         self.assertEqual(args[1].isoformat(), "2026-11-01")
-        self.assertEqual(args[2].isoformat(), "2026-11-07")
+        self.assertEqual(args[2].isoformat(), "2026-11-08")
+        self.assertEqual(result["period"], {"from": "2026-11-01", "to": "2026-11-07"})
 
     def test_countries_can_be_omitted(self):
         result = app.agent_stats_query(urlsplit(
