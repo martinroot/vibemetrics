@@ -17,7 +17,7 @@ Live instance: https://vibemetrics.click · Integration guide for agents: https:
   GET /api/agent/stats?domains=example.com,example.net&days=14
   Authorization: Bearer <ip-bound key>
   ```
-  One or many domains (up to 50), period as `days=1..90` or `from`/`to` dates; per-domain pageviews, visitors, sessions, conversions, averages, and CRM deals.
+  One or many domains (up to 50), period as `days=1..90` or `from`/`to` dates; per-domain pageviews, visitors, sessions, conversions, averages, and CRM deals. Each entry also carries a `countries` breakdown (`country_code`, `visitors`, `pageviews`, `sessions`) for the selected period, plus an aggregated `countries` array across all domains; pass `countries=0` to omit both.
 
 ## Quick start (self-hosted)
 

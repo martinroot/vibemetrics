@@ -344,6 +344,7 @@ def agent_stats_query(parts):
     raw_days = params.get("days", [""])[0]
     raw_from = params.get("from", [""])[0]
     raw_to = params.get("to", [""])[0]
+    with_countries = params.get("countries", ["1"])[0] != "0"
     try:
         if raw_from or raw_to:
             start_day = datetime.fromisoformat(raw_from or raw_to).date()
@@ -389,13 +390,31 @@ def agent_stats_query(parts):
         "name": names.get(item["project_id"], item["project_id"]),
         **metrics.get(item["project_id"], {}),
     } for item in matched]
-    return {
+    country_totals = []
+    if not with_countries:
+        for item in stats:
+            item.pop("countries", None)
+    else:
+        by_country = {}
+        for item in stats:
+            for row in item.get("countries", []):
+                key = row["country_code"]
+                acc = by_country.setdefault(key, {"country_code": key, "visitors": 0,
+                                                  "pageviews": 0, "sessions": 0})
+                for field in ("visitors", "pageviews", "sessions"):
+                    acc[field] += int(row.get(field, 0) or 0)
+        country_totals = sorted(by_country.values(),
+                                key=lambda row: (-row["visitors"], -row["pageviews"], row["country_code"]))
+    response = {
         "mode": "live",
         "period": {"from": start_day.isoformat(), "to": end_day.isoformat()},
         "requested_domains": domains,
         "unknown_domains": unknown,
         "stats": stats,
     }
+    if with_countries:
+        response["countries"] = country_totals
+    return response
 
 
 def update_tags(data):

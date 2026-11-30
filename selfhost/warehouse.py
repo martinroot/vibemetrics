@@ -99,12 +99,53 @@ def domain_stats(ids, start_day, end_day):
             GROUP BY project_id
         """, params)
     }
+    countries_by_project = domain_countries(ids, start_day, end_day)
     result = {}
     for project_id in ids:
         base = totals.get(project_id, {"events": 0, "pageviews": 0, "sessions": 0, "visitors": 0,
                                        "human_visitors": 0, "bot_visitors": 0, "unknown_visitors": 0,
                                        "conversions": 0, "avg_time_seconds": 0, "avg_scroll_depth": 0})
-        result[project_id] = {**base, **deals.get(project_id, {"crm_deals": 0, "crm_revenue": 0})}
+        result[project_id] = {**base, **deals.get(project_id, {"crm_deals": 0, "crm_revenue": 0}),
+                              "countries": countries_by_project.get(project_id, [])}
+    return result
+
+
+def domain_countries(ids, start_day, end_day):
+    """Visitor country breakdown per project for [start_day, end_day]."""
+    params = {
+        "ids_csv": ",".join(ids),
+        "start": start_day.isoformat() + " 00:00:00",
+        "end": end_day.isoformat() + " 00:00:00",
+    }
+    result = {}
+    for row in rows(f"""
+        WITH visitor_pages AS (
+            SELECT project_id,
+                if(empty(person_id), concat('session:', session_id), concat('person:', person_id)) AS identity,
+                argMax(country_code, tuple(ts, event_id)) AS visitor_country,
+                countIf(event_name = 'page_view') AS pageviews,
+                uniqExactIf(session_id, event_name = 'page_view') AS sessions
+            FROM events FINAL
+            WHERE (empty({{ids_csv:String}}) OR has(splitByString(',', {{ids_csv:String}}), project_id))
+                AND ts >= toDateTime64({{start:String}}, 3, 'UTC')
+                AND ts < toDateTime64({{end:String}}, 3, 'UTC')
+                AND event_name = 'page_view'
+            GROUP BY project_id, identity HAVING pageviews > 0
+        )
+        SELECT project_id,
+            if(empty(visitor_country), 'Unknown', upper(visitor_country)) AS country_code,
+            count() AS visitors, sum(pageviews) AS pageviews, sum(sessions) AS sessions
+        FROM visitor_pages
+        GROUP BY project_id, country_code
+        ORDER BY project_id, visitors DESC, pageviews DESC, country_code
+        LIMIT 500
+    """, params):
+        result.setdefault(row["project_id"], []).append({
+            "country_code": str(row["country_code"]).strip(),
+            "visitors": int(row["visitors"]),
+            "pageviews": int(row["pageviews"]),
+            "sessions": int(row["sessions"]),
+        })
     return result
 
 
